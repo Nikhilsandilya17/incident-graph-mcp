@@ -1,0 +1,18 @@
+#The `pyproject.toml` file is a configuration file used in Python projects to define project metadata,
+#dependencies, and build system requirements. It serves several purposes:
+[project]
+name = "sentinel-mcp"
+version = "0.1.0"
+description = "Event-Driven Agentic GraphRAG & MCP Platform"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.29.0",
+    "redis>=5.0.3",
+    "neo4j>=5.19.0",
+    "elasticsearch>=8.13.0",
+    "fastmcp>=0.1.0",
+    "langsmith>=0.1.43",
+    "pydantic>=2.7.0"
+]

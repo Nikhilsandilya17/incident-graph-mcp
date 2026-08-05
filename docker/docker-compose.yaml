@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # 1. The Knowledge Graph
+  neo4j:
+    image: neo4j:5.23.0
+    container_name: neo4j
+    ports:
+      - "7474:7474" # Browser UI
+      - "7687:7687" # Bolt connection for Python
+    environment:
+      - NEO4J_AUTH=neo4j/supersecretpassword
+      # APOC (Awesome Procedures on Cypher) is mandatory for advanced graph algorithms
+      - NEO4J_PLUGINS=["apoc"]
+    volumes:
+      - neo4j_data:/data
+
+  # 2. The Vector + BM25 Database
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: elasticsearch
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false # Disabled strictly for local dev speed
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g" # Caps RAM usage to keep your M4 Mac smooth
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  # 3. The Asynchronous Event Queue
+  redis:
+    image: redis:7.2-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  neo4j_data:
+  es_data:
+  redis_data:

@@ -1,0 +1,67 @@
+services:
+  # --- DATABASES ---
+  neo4j:
+    image: neo4j:5.23.0
+    container_name: neo4j
+    ports: ["7474:7474", "7687:7687"]
+    environment:
+      - NEO4J_AUTH=neo4j/password
+      - NEO4J_PLUGINS=["apoc"]
+    volumes: [ "neo4j_data:/data" ]
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: elasticsearch
+    ports: ["9200:9200"]
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    volumes: [ "es_data:/usr/share/elasticsearch/data" ]
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: redis
+    ports: ["6379:6379"]
+    volumes: [ "redis_data:/data" ]
+
+  # --- APPLICATION SERVICES ---
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: incident_graph
+    command: uvicorn src.ingestion.webhook:app --host 0.0.0.0 --port 8080
+    ports: ["8080:8080"]
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - NEO4J_URI=bolt://neo4j:7687
+      - ES_URI=http://elasticsearch:9200
+    depends_on:
+      - redis
+      - neo4j
+      - elasticsearch
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel_worker
+    command: celery -A src.ingestion.tasks.celery_app worker --loglevel=info --concurrency=4
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_URI=redis://redis:6379/0
+      - NEO4J_URI=bolt://neo4j:7687
+      - ES_URI=http://elasticsearch:9200
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    depends_on:
+      - redis
+      - neo4j
+      - elasticsearch
+
+volumes:
+  neo4j_data:
+  es_data:
+  redis_data:

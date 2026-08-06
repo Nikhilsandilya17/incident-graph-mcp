@@ -4,6 +4,7 @@ import os
 from fastapi import APIRouter, FastAPI, HTTPException, Depends
 from pydantic import BaseModel, Field
 
+from src.ingestion.tasks import process_event_task
 from src.queue.base import EventQueue
 from src.queue.redis_queue import RedisEventQueue
 
@@ -39,7 +40,7 @@ async def ingest_event(
     try:
         payload = event.model_dump_json()
 
-        queue.enqueue("incident_graph_events", payload)
+        process_event_task.delay(payload)
 
         logging.info(f"Queued event {event.event_id} from {event.author}")
         return {"status": "queued", "event_id": event.event_id}

@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 import redis
 
@@ -20,8 +21,23 @@ class RedisEventQueue(EventQueue):
             logging.info(f"[Redis] Enqueued {queue_name}")
             return True
         except redis.exceptions.ConnectionError:
-            logging.error(f"[Redis] Connection error: {queue_name}")
+            logging.exception(f"[Redis] Connection error: {queue_name}")
             return False
+        finally:
+            client.close()
+
+    def dequeue(self, queue_name: str, timeout: int = 2) -> Optional[str]:
+        client = self.get_client()
+        try:
+            # BRPOP (Blocking Right Pop) safely blocks until an item is available or timeout occurs
+            result = client.brpop(queue_name, timeout=timeout)
+            if result:
+                # result is a tuple: (queue_name, payload)
+                return result[1]
+            return None
+        except redis.RedisError as e:
+            logging.exception(f"Redis dequeue error: {e}")
+            return None
         finally:
             client.close()
 
